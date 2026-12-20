@@ -6,31 +6,49 @@ For pull request code review, follow the review contract in [`REVIEW.md`](../REV
 
 ## Overview
 
-scafctl provider plugin implementing the **git** provider.
+scafctl provider plugin implementing the **git** provider. See [`AGENTS.md`](../AGENTS.md) for package layout and invariants.
 
 ## Key Patterns
 
 - **Plugin SDK**: Uses `github.com/oakwood-commons/scafctl-plugin-sdk`
-- **Entry point**: `cmd/scafctl-plugin-git/main.go` calls `sdkplugin.Serve()`
-- **Provider impl**: `internal/*/provider.go` implements ProviderPlugin interface
+- **Entry point**: `cmd/scafctl-plugin-git/main.go` calls `sdkplugin.Serve(git.NewPlugin())`
+- **Provider impl**: `internal/git/provider.go` implements the `ProviderPlugin` interface
 
 ## Conventions
 
 - **Commits**: Use [conventional commits](https://www.conventionalcommits.org/en/v1.0.0/)
 - **Signing**: All commits must be GPG/SSH signed (`-S`) and include DCO sign-off (`-s`)
-- **Errors**: Return errors with `fmt.Errorf("context: %w", err)`, don't panic
+- **Errors**: Return errors with `fmt.Errorf("context: %w", err)`, do not panic
 
 ## Build & Test Commands
 
 ~~~bash
-task build    # Build the plugin binary
-task test     # Run tests
-task lint     # Run linter
-task lint:fix # Run linter with auto-fix
+scafctl run action build         # Build dist/scafctl-plugin-git
+scafctl run action test          # Run tests with -race
+scafctl run action test-cover    # Run tests with atomic coverage
+scafctl run action format-check  # Verify gofmt -s formatting
+scafctl run action lint          # Run golangci-lint
+scafctl run action lint-fix      # Run golangci-lint with auto-fix
+scafctl run action bench         # Run Go benchmarks
+scafctl run action clean         # Remove build and coverage artifacts
+scafctl run action ci            # Full local CI pipeline
 ~~~
+
+## Local Testing & CI Validation
+
+Install a local build into the catalog and validate the bundled example solution:
+
+~~~bash
+scafctl run action build
+scafctl build plugin --force --name git --kind provider --version 99.0.0 --platform "$(go env GOOS)/$(go env GOARCH)=dist/scafctl-plugin-git$(go env GOEXE)"
+scafctl validate -f actions.yaml
+scafctl validate -f examples/solution.yaml
+~~~
+
+Pull requests run `oakwood-commons/.github/.github/workflows/go-ci.yml@v1`, reporting `CI / DCO`, `CI / Lint`, `CI / Test`, and `CI / Validate`. Tagged `v*` releases run `oakwood-commons/.github/.github/workflows/plugin-release.yml@v1` using built-in `GITHUB_TOKEN`, keyless Cosign signing, and catalog index verification.
 
 ## Critical Rules
 
 - **No hardcoded paths**: Use the SDK interfaces for all host interactions
 - **Test coverage**: Every new file must have tests. Target 70%+ patch coverage
-- **Git safety**: Never run git commit/push unless explicitly asked
+- **Git safety**: Never run git commit or push unless explicitly asked

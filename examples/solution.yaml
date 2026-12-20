@@ -1,0 +1,59 @@
+# Minimal runnable example exercising the git provider plugin.
+#
+# Local plugin setup (optional before publishing):
+#   scafctl run action build
+#   scafctl build plugin --force --name git --kind provider --version 99.0.0 --platform "$(go env GOOS)/$(go env GOARCH)=dist/scafctl-plugin-git$(go env GOEXE)"
+#
+# Validate / Run:
+#   scafctl validate -f examples/solution.yaml
+#   scafctl run solution -f examples/solution.yaml --dry-run
+#   scafctl run solution -f examples/solution.yaml
+apiVersion: scafctl.io/v1
+kind: Solution
+
+metadata:
+  name: git-example
+  version: 1.0.0
+  displayName: Git Provider Example
+  description: Minimal example solution demonstrating read-only branch and working-tree status inspection with the git provider plugin.
+  category: examples
+  tags:
+    - example
+    - git
+    - vcs
+
+bundle:
+  plugins:
+    - name: git
+      kind: provider
+      version: ">=0.1.0"
+
+spec:
+  resolvers:
+    branchInfo:
+      description: Inspect local branch metadata in the current repository
+      resolve:
+        with:
+          - provider: git
+            inputs:
+              operation: branch
+              path: "."
+
+  workflow:
+    actions:
+      repo-status:
+        description: Check working-tree status of the current repository
+        provider: git
+        inputs:
+          operation: status
+          path: "."
+
+      report:
+        description: Report the current branch and working-tree status result
+        dependsOn:
+          - repo-status
+        provider: message
+        inputs:
+          type: success
+          message:
+            expr: '"Checked git repository on " + (_.branchInfo.currentBranch != "" ? _.branchInfo.currentBranch : "detached HEAD") + " (operation: " + __actions["repo-status"].results.operation + ")."'
